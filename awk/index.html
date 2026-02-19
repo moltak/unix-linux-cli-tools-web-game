@@ -378,11 +378,11 @@ class MiniAwk {
     if (expr === 'NR') return state.NR; if (expr === 'NF') return state.NF; if (expr === 'OFS') return state.OFS; if (expr === 'FS') return state.FS === null ? ' ' : state.FS;
     let lm = expr.match(/^length\s*\((.+)\)$/); if (lm) return String(this.evalExpr(lm[1], state)).length;
     if (expr.startsWith('(') && this.matchParen(expr, 0) === expr.length - 1) return this.evalExpr(expr.slice(1, -1), state);
+    if (/^[a-zA-Z_]\w*$/.test(expr)) return state.vars[expr] !== undefined ? state.vars[expr] : 0;
     let cc = this.splitConcat(expr, state); if (cc !== null) return cc;
     for (let op of ['+','-']) { let idx = this.findOp(expr, op); if (idx > 0) { let l = Number(this.evalExpr(expr.slice(0,idx), state)), r = Number(this.evalExpr(expr.slice(idx+1), state)); return op==='+'?l+r:l-r; } }
     for (let op of ['*','/']) { let idx = this.findOp(expr, op); if (idx > 0) { let l = Number(this.evalExpr(expr.slice(0,idx), state)), r = Number(this.evalExpr(expr.slice(idx+1), state)); return op==='*'?l*r:(r!==0?l/r:0); } }
     let mi = this.findOp(expr, '%'); if (mi > 0) { let l = Number(this.evalExpr(expr.slice(0,mi), state)), r = Number(this.evalExpr(expr.slice(mi+1), state)); return r!==0?l%r:0; }
-    if (/^[a-zA-Z_]\w*$/.test(expr)) return state.vars[expr] !== undefined ? state.vars[expr] : 0;
     return expr;
   }
   splitConcat(expr, state) {
