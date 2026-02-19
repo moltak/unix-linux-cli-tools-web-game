@@ -1,0 +1,66 @@
+REGRESSION VERIFICATION REPORT - Task 3
+Generated: 2026-02-19T04:24:59.225Z
+MiniAwk class extracted from: awk/index.html
+
+=== TEST RESULTS ===
+
+[PASS] Level 17 - Sum Values
+  Command: awk '{sum += $1} END {print sum}' numbers.txt
+  Data:    10\n25\n30\n15\n20
+  Expected: 100
+  Actual:   100
+  Stack Overflow: NO
+
+[PASS] Level 22 - Column 2 Sum
+  Command: awk '{sum += $2} END {print sum}' sales.txt
+  Data:    alice 100\nbob 250\ncharlie 150\ndave 200
+  Expected: 700
+  Actual:   700
+  Stack Overflow: NO
+
+[PASS] Level 23 - Max Value
+  Command: awk '{if ($1 > max) max = $1} END {print max}' temps.txt
+  Data:    15\n42\n8\n73\n29
+  Expected: 73
+  Actual:   73
+  Stack Overflow: NO
+
+[PASS] Level 21 - Header & Footer (multi-rule)
+  Command: awk 'BEGIN {print "=== REPORT ==="} {print $1} END {print "=== END ==="}' team.txt
+  Data:    alice 100\nbob 200\ncharlie 300
+  Expected: === REPORT ===\nalice\nbob\ncharlie\n=== END ===
+  Actual:   === REPORT ===\nalice\nbob\ncharlie\n=== END ===
+  Stack Overflow: NO
+
+[PASS] Level 1 - Print All (spot-check)
+  Command: awk '{print $0}' fruits.txt
+  Data:    apple 10\nbanana 20\ncherry 30
+  Expected: apple 10\nbanana 20\ncherry 30
+  Actual:   apple 10\nbanana 20\ncherry 30
+  Stack Overflow: NO
+
+[PASS] Level 14 - Negate Pattern (spot-check)
+  Command: awk '!/debug/' app.log
+  Data:    debug: init\ninfo: started\ndebug: loading\ninfo: ready\nerror: timeout
+  Expected: info: started\ninfo: ready\nerror: timeout
+  Actual:   info: started\ninfo: ready\nerror: timeout
+  Stack Overflow: NO
+
+[PASS] Level 18 - Output Separator (spot-check)
+  Command: awk 'BEGIN {OFS=" | "} {print $1, $2}' menu.txt
+  Data:    coffee 3000\ntea 2000\njuice 2500
+  Expected: coffee | 3000\ntea | 2000\njuice | 2500
+  Actual:   coffee | 3000\ntea | 2000\njuice | 2500
+  Stack Overflow: NO
+
+=== SUMMARY ===
+Total Tests: 7
+Passed:      7
+Failed:      0
+Stack Overflow Detected: NO
+
+=== VERDICT ===
+ALL TESTS PASS. No stack overflow errors detected.
+The fix in Task 2 (moving identifier check in evalExpr) successfully resolved
+the stack overflow issue for all key levels (17, 21, 22, 23) and spot-checked
+basic functionality (levels 1, 14, 18).
