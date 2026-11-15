@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1017"><title>lsof Quest — command arcade</title>
+<link rel="stylesheet" href="../shared/style.css"></head>
+<body><div class="wrap"><div id="app"></div></div>
+<script src="../shared/engine.js"></script>
+<script>
+const GAME = {
+  title: "lsof Quest",
+  levels: [
+    { id:1, title:"Who owns port 8080?", difficulty:"easy",
+      input:'lab-vm $ myapp start\nmyapp: Error: address already in use (port 8080)',
+      expected:"COMMAND PID PORT\nwebapp 4242 8080",
+      mission:{en:"Find the process listening on port 8080.",ko:"8080 포트에서 수신 대기 중인 프로세스를 찾으세요."},
+      hints:{en:["Filter network sockets with -i.","Put a colon before the port number.","Answer: lsof -i :8080"],
+             ko:["-i로 네트워크 소켓을 필터링하세요.","포트 번호 앞에 콜론을 붙이세요.","정답: lsof -i :8080"]},
+      world:{ listeners:[{name:"webapp",pid:4242,port:8080},{name:"worker",pid:5111,port:3000},{name:"sshd",pid:800,port:22}], files:[] } },
+    { id:2, title:"Every open port", difficulty:"easy",
+      input:'lab-vm $ myapp start\nmyapp: Error: address already in use (port 8080)',
+      expected:"COMMAND PID PORT\nwebapp 4242 8080\nworker 5111 3000\nsshd 800 22",
+      mission:{en:"List every process that has any network port open.",ko:"어떤 네트워크 포트든 열어 둔 모든 프로세스를 나열하세요."},
+      hints:{en:["You want network files, not one specific port.","-i by itself means 'all network sockets'.","Answer: lsof -i"],
+             ko:["특정 포트가 아니라 모든 네트워크 파일을 원합니다.","-i 단독은 '모든 네트워크 소켓'을 뜻합니다.","정답: lsof -i"]},
+      world:{ listeners:[{name:"webapp",pid:4242,port:8080},{name:"worker",pid:5111,port:3000},{name:"sshd",pid:800,port:22}], files:[] } },
+    { id:3, title:"Who is writing that log?", difficulty:"medium",
+      input:'lab-vm $ tail -f /var/log/deploy.log\n(tailing, but the file is growing oddly fast)',
+      expected:"COMMAND PID FILE\ndeployer 6001 /var/log/deploy.log\nworker 5111 /var/log/deploy.log",
+      mission:{en:"Find every process that has /var/log/deploy.log open.",ko:"/var/log/deploy.log를 열어 둔 모든 프로세스를 찾으세요."},
+      hints:{en:["Network flags are not needed for plain files.","Pass the full path straight to lsof.","Answer: lsof /var/log/deploy.log"],
+             ko:["일반 파일에는 네트워크 플래그가 필요 없습니다.","전체 경로를 lsof에 바로 넘기세요.","정답: lsof /var/log/deploy.log"]},
+      world:{ listeners:[], files:[{name:"deployer",pid:6001,file:"/var/log/deploy.log"},{name:"worker",pid:5111,file:"/var/log/deploy.log"}] } },
+    { id:4, title:"Just give me the PID", difficulty:"medium",
+      input:'lab-vm $ The port 3000 listener must be stopped, but only its PID is needed for a script.',
+      expected:"5111",
+      mission:{en:"Print only the PID of whatever listens on port 3000.",ko:"3000 포트의 수신자 PID만 출력하세요."},
+      hints:{en:["-t prints terse output (PIDs only).","Combine -t with -i :PORT.","Answer: lsof -t -i :3000"],
+             ko:["-t는 요약 출력(PID만)을냅니다.","-t와 -i :PORT를 조합하세요.","정답: lsof -t -i :3000"]},
+      world:{ listeners:[{name:"webapp",pid:4242,port:8080},{name:"worker",pid:5111,port:3000},{name:"sshd",pid:800,port:22}], files:[] } },
+    { id:5, title:"What is worker doing?", difficulty:"hard",
+      input:'lab-vm $ The process named "worker" is misbehaving. Find which network port it uses.',
+      expected:"COMMAND PID PORT\nworker 5111 3000",
+      mission:{en:"Show network files owned by the process named 'worker'.",ko:"'worker'라는 프로세스가 가진 네트워크 파일을 보여주세요."},
+      hints:{en:["You can filter by command name.","-c takes a process name.","Answer: lsof -i -c worker"],
+             ko:["프로세스 이름으로 필터링할 수 있습니다.","-c 뒤에 프로세스 이름을 받습니다.","정답: lsof -i -c worker"]},
+      world:{ listeners:[{name:"webapp",pid:4242,port:8080},{name:"worker",pid:5111,port:3000},{name:"sshd",pid:800,port:22}], files:[] } }
+  ],
+  run(cmd, world) {
+    const c = cmd.trim().replace(/\s+/g, ' ');
+    let m;
+    const netRows = list => ['COMMAND PID PORT', ...list.map(p => `${p.name} ${p.pid} ${p.port}`)].join('\n');
+    if ((m = c.match(/^lsof -t -i :(\d{1,5})$/))) {
+      if (+m[1] > 65535) return { error: 'Invalid port number.' };
+      const hit = world.listeners.filter(p => p.port === +m[1]);
+      if (!hit.length) return { error: `No process listening on port ${m[1]}.` };
+      return { output: hit.map(p => p.pid).join('\n') };
+    }
+    if ((m = c.match(/^lsof -i :(\d{1,5})$/))) {
+      const hit = world.listeners.filter(p => p.port === +m[1]);
+      if (!hit.length) return { error: `No process listening on port ${m[1]}.` };
+      return { output: netRows(hit) };
+    }
+    if ((m = c.match(/^lsof -i -c ([\w-]+)$/))) {
+      const hit = world.listeners.filter(p => p.name === m[1]);
+      if (!hit.length) return { error: `No network files owned by process '${m[1]}'.` };
+      return { output: netRows(hit) };
+    }
+    if (c === 'lsof -i') return { output: netRows(world.listeners) };
+    if ((m = c.match(/^lsof (\/[\w./-]+)$/))) {
+      const hit = world.files.filter(f => f.file === m[1]);
+      if (!hit.length) return { error: `No process has ${m[1]} open.` };
+      return { output: ['COMMAND PID FILE', ...hit.map(f => `${f.name} ${f.pid} ${f.file}`)].join('\n') };
+    }
+    return { error: "Unsupported command. Examples: lsof -i :8080 | lsof -i | lsof /path | lsof -t -i :3000 | lsof -i -c NAME" };
+  }
+};
+const game = new TerminalGame(GAME);
+if (typeof document !== 'undefined') game.boot();
+</script></body></html>

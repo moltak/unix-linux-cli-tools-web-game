@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1017"><title>Process Control — command arcade</title>
+<link rel="stylesheet" href="../shared/style.css"></head>
+<body><div class="wrap"><div id="app"></div></div>
+<script src="../shared/engine.js"></script>
+<script>
+const GAME = {
+  title: "Process Control (kill & pkill)",
+  levels: [
+    { id:1, title:"Stop the webapp", difficulty:"easy",
+      input:"lab-vm $ ps aux\nwebapp  PID 4242  running\nworker  PID 5111  running",
+      expected:"",
+      expect:w => w.processes.find(p => p.pid === 4242).state === 'terminated',
+      mission:{en:"The webapp (PID 4242) is misbehaving. Stop it politely — kill's default signal. (A successful kill prints nothing.)",
+               ko:"webapp(PID 4242)이 이상하게 동작합니다. 정중하게 종료하세요 — kill의 기본 신호. (kill 성공 시 출력은 없습니다.)"},
+      hints:{en:["kill takes a numeric PID.","No signal flag means SIGTERM (polite).","Answer: kill 4242"],
+             ko:["kill 뒤에는 숫자 PID를 씁니다.","신호 플래그가 없으면 SIGTERM(정중한 요청)입니다.","정답: kill 4242"]},
+      world:{ processes:[{name:"webapp",pid:4242,state:"running",stuck:false},{name:"worker",pid:5111,state:"running",stuck:false}] } },
+    { id:2, title:"It won't listen", difficulty:"easy",
+      input:"lab-vm $ ps aux\nwebapp  PID 4242  running   (ignores SIGTERM)",
+      expected:"",
+      expect:w => w.processes.find(p => p.pid === 4242).state === 'terminated',
+      mission:{en:"This webapp ignores SIGTERM. Force-stop it with signal 9.",
+               ko:"이 webapp은 SIGTERM을 무시합니다. 9번 신호로 강제 종료하세요."},
+      hints:{en:["SIGKILL cannot be ignored.","The flag is -9.","Answer: kill -9 4242"],
+             ko:["SIGKILL은 무시할 수 없습니다.","플래그는 -9입니다.","정답: kill -9 4242"]},
+      world:{ processes:[{name:"webapp",pid:4242,state:"running",stuck:true}] } },
+    { id:3, title:"All the workers", difficulty:"medium",
+      input:"lab-vm $ ps aux\nworker PID 5111 / 5112 / 5113 running\nwebapp PID 4242 running",
+      expected:"",
+      expect:w => w.processes.filter(p => p.name === 'worker').every(p => p.state === 'terminated')
+                     && w.processes.find(p => p.pid === 4242).state === 'running',
+      mission:{en:"Stop every process named 'worker' politely, and leave the webapp alone. One command.",
+               ko:"'worker'라는 프로세스를 정중하게 전부 종료하세요. webapp은 남겨두세요. 명령어 한 번에."},
+      hints:{en:["Repeating kill 3 times is not the lesson.","pkill matches by process name.","Answer: pkill worker"],
+             ko:["kill을 3번 반복하는 게 목표가 아닙니다.","pkill은 프로세스 이름으로 매칭합니다.","정답: pkill worker"]},
+      world:{ processes:[{name:"worker",pid:5111,state:"running",stuck:false},{name:"worker",pid:5112,state:"running",stuck:false},{name:"worker",pid:5113,state:"running",stuck:false},{name:"webapp",pid:4242,state:"running",stuck:false}] } },
+    { id:4, title:"Zombie cleanup", difficulty:"medium",
+      input:"lab-vm $ ps aux\nzombie PID 7001 / 7002 running (both ignore SIGTERM)",
+      expected:"",
+      expect:w => w.processes.filter(p => p.name === 'zombie').every(p => p.state === 'terminated'),
+      mission:{en:"Both 'zombie' processes ignore SIGTERM. Force-kill them all at once.",
+               ko:"'zombie' 프로세스 둘 다 SIGTERM을 무시합니다. 한 번에 강제 종료하세요."},
+      hints:{en:["Name-based killing again...","...but with the un-ignorable signal.","Answer: pkill -9 zombie"],
+             ko:["이번에도 이름으로 종료...","...하지만 무시 불가능한 신호와 함께.","정답: pkill -9 zombie"]},
+      world:{ processes:[{name:"zombie",pid:7001,state:"running",stuck:true},{name:"zombie",pid:7002,state:"running",stuck:true}] } },
+    { id:5, title:"Surgical strike", difficulty:"hard",
+      input:"lab-vm $ ps aux\nghost  PID 8101 / 8102 running (frozen, ignore SIGTERM)\nhelper PID 8201 / 8202 running (must stay up)",
+      expected:"",
+      expect:w => w.processes.filter(p => p.name === 'ghost').every(p => p.state === 'terminated')
+                     && w.processes.filter(p => p.name === 'helper').every(p => p.state === 'running'),
+      mission:{en:"Every 'ghost' is frozen and must die with SIGKILL. Every 'helper' must keep running. One command.",
+               ko:"'ghost'는 전부 얼어있으니 SIGKILL로 종료하세요. 'helper'는 반드시 살아있어야 합니다. 명령어 한 번에."},
+      hints:{en:["pkill -9 matches exactly one name.","'ghost' and 'helper' do not overlap...","Answer: pkill -9 ghost"],
+             ko:["pkill -9는 이름 하나로 정확히 매칭합니다.","'ghost'와 'helper'는 겹치지 않습니다...","정답: pkill -9 ghost"]},
+      world:{ processes:[{name:"ghost",pid:8101,state:"running",stuck:true},{name:"ghost",pid:8102,state:"running",stuck:true},{name:"helper",pid:8201,state:"running",stuck:false},{name:"helper",pid:8202,state:"running",stuck:false}] } }
+  ],
+  run(cmd, world) {
+    const c = cmd.trim().replace(/\s+/g, ' ');
+    let m;
+    if ((m = c.match(/^kill (?:-(9|TERM|KILL)\s+)?(\d+)$/))) {
+      const force = m[1] === '9' || m[1] === 'KILL';
+      const p = world.processes.find(p => p.pid === +m[2]);
+      if (!p) return { error: `kill: (${m[2]}): No such process` };
+      if (force) p.state = 'terminated';
+      else if (p.stuck) p.signaled = true; // SIGTERM delivered but ignored
+      else p.state = 'terminated';
+      return { output: '' };
+    }
+    if ((m = c.match(/^pkill (?:-9\s+)?([\w-]+)$/))) {
+      const force = /-9/.test(c);
+      const hits = world.processes.filter(p => p.name === m[1]);
+      if (!hits.length) return { error: `pkill: no process matched '${m[1]}'` };
+      hits.forEach(p => { if (force) p.state = 'terminated'; else if (!p.stuck) p.state = 'terminated'; else p.signaled = true; });
+      return { output: '' };
+    }
+    return { error: "Unsupported command. Examples: kill 4242 | kill -9 4242 | pkill worker | pkill -9 zombie" };
+  }
+};
+const game = new TerminalGame(GAME);
+if (typeof document !== 'undefined') game.boot();
+</script></body></html>

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1017"><title>Service Watch — command arcade</title>
+<link rel="stylesheet" href="../shared/style.css"></head>
+<body><div class="wrap"><div id="app"></div></div>
+<script src="../shared/engine.js"></script>
+<script>
+const GAME = {
+  title: "Service Watch (systemctl & journalctl)",
+  levels: [
+    { id:1, title:"How is nginx?", difficulty:"easy",
+      input:"lab-vm $ curl localhost -> 200 OK, but is nginx healthy?",
+      expected:"\u25cf nginx.service\n   Active: active (running)",
+      mission:{en:"Check the current status of nginx.service.",ko:"nginx.service의 현재 상태를 확인하세요."},
+      hints:{en:["systemctl manages systemd units.","The verb you want is 'status'.","Answer: systemctl status nginx.service"],
+             ko:["systemctl이 systemd 유닛을 관리합니다.","원하는 동사는 'status'입니다.","정답: systemctl status nginx.service"]},
+      world:{ services:[{name:"nginx.service",state:"active"},{name:"apache.service",state:"inactive"}], logs:[] } },
+    { id:2, title:"Nginx is down", difficulty:"easy",
+      input:"lab-vm $ systemctl status nginx.service\n\u25cf nginx.service\n   Active: failed (Result: exit-code)\n(config was just changed)",
+      expected:"",
+      expect:w => w.services.find(s => s.name === 'nginx.service').state === 'active',
+      mission:{en:"nginx failed after a config change. Bring it back up with one command. (systemctl prints nothing on success.)",
+               ko:"config 변경 후 nginx가 실패했습니다. 명령 한 번으로 복구하세요. (systemctl 성공 시 출력 없음.)"},
+      hints:{en:["The config is now valid again.","Restart re-reads it.","Answer: systemctl restart nginx.service"],
+             ko:["config는 이제 유효합니다.","restart가 다시 읽어옵니다.","정답: systemctl restart nginx.service"]},
+      world:{ services:[{name:"nginx.service",state:"failed"},{name:"apache.service",state:"inactive"}], logs:[] } },
+    { id:3, title:"Two web servers, one port", difficulty:"medium",
+      input:"lab-vm $ systemctl status nginx.service\n\u25cf nginx.service\n   Active: failed (Result: exit-code)\n$ systemctl status apache.service\n\u25cf apache.service\n   Active: active (running)   <- holding port 80",
+      expected:"",
+      expect:w => w.services.find(s => s.name === 'apache.service').state === 'inactive'
+                  && w.services.find(s => s.name === 'nginx.service').state === 'failed',
+      mission:{en:"apache and nginx both want port 80, and apache won. Stop apache.service so nginx can win next time. Do not touch nginx.",
+               ko:"apache와 nginx가 80 포트를 두고 경쟁했고 apache가 이겼습니다. nginx를 건드리지 말고 apache.service를 정지하세요."},
+      hints:{en:["You need the opposite of start.","stop deactivates a unit.","Answer: systemctl stop apache.service"],
+             ko:["start의 반대が必要です.","stop이 유닛을 정지시킵니다.","정답: systemctl stop apache.service"]},
+      world:{ services:[{name:"nginx.service",state:"failed"},{name:"apache.service",state:"active"}], logs:[] } },
+    { id:4, title:"Read the journal", difficulty:"medium",
+      input:"lab-vm $ nginx died again. The reason is in the logs.",
+      expected:"nginx: starting worker processes\nnginx: bind() to 0.0.0.0:80 failed (98: Address already in use)\nnginx: starting worker processes\nnginx: bind() to 0.0.0.0:80 failed (98: Address already in use)",
+      mission:{en:"Show the journal entries for nginx.service only.",ko:"nginx.service의 저널 항목만 보여주세요."},
+      hints:{en:["journalctl queries the system journal.","-u filters by unit.","Answer: journalctl -u nginx.service"],
+             ko:["journalctl이 시스템 저널을 조회합니다.","-u로 유닛을 필터링합니다.","정답: journalctl -u nginx.service"]},
+      world:{ services:[{name:"nginx.service",state:"failed"},{name:"db.service",state:"active"}],
+        logs:[{unit:"nginx.service",level:"info",msg:"nginx: starting worker processes"},
+              {unit:"nginx.service",level:"err",msg:"nginx: bind() to 0.0.0.0:80 failed (98: Address already in use)"},
+              {unit:"db.service",level:"info",msg:"db: checkpoint complete"},
+              {unit:"nginx.service",level:"info",msg:"nginx: starting worker processes"},
+              {unit:"nginx.service",level:"err",msg:"nginx: bind() to 0.0.0.0:80 failed (98: Address already in use)"}] } },
+    { id:5, title:"Only the errors", difficulty:"hard",
+      input:"lab-vm $ Too much noise. Grep is cheating here — use journalctl's own filter.",
+      expected:"nginx: bind() to 0.0.0.0:80 failed (98: Address already in use)\nnginx: bind() to 0.0.0.0:80 failed (98: Address already in use)",
+      mission:{en:"Show only error-priority entries from nginx.service's journal.",ko:"nginx.service 저널에서 error 우선순위 항목만 보여주세요."},
+      hints:{en:["journalctl has a priority filter.","-p takes a level like err.","Answer: journalctl -u nginx.service -p err"],
+             ko:["journalctl에는 우선순위 필터가 있습니다.","-p 뒤에 err 같은 단계를 받습니다.","정답: journalctl -u nginx.service -p err"]},
+      world:{ services:[{name:"nginx.service",state:"failed"},{name:"db.service",state:"active"}],
+        logs:[{unit:"nginx.service",level:"info",msg:"nginx: starting worker processes"},
+              {unit:"nginx.service",level:"err",msg:"nginx: bind() to 0.0.0.0:80 failed (98: Address already in use)"},
+              {unit:"db.service",level:"err",msg:"db: slow query (41s)"},
+              {unit:"nginx.service",level:"info",msg:"nginx: starting worker processes"},
+              {unit:"nginx.service",level:"err",msg:"nginx: bind() to 0.0.0.0:80 failed (98: Address already in use)"}] } }
+  ],
+  run(cmd, world) {
+    const c = cmd.trim().replace(/\s+/g, ' ');
+    let m;
+    if ((m = c.match(/^systemctl (status|start|stop|restart) ([\w@.-]+)$/))) {
+      const [, act, raw] = m;
+      const unit = raw.endsWith('.service') ? raw : raw + '.service';
+      const s = world.services.find(s => s.name === unit);
+      if (!s) return { error: `Unit ${unit} could not be found.` };
+      if (act === 'status') {
+        const state = s.state === 'active' ? 'active (running)' : s.state === 'failed' ? 'failed (Result: exit-code)' : 'inactive (dead)';
+        return { output: `\u25cf ${unit}\n   Active: ${state}` };
+      }
+      if (act === 'start' || act === 'restart') s.state = 'active';
+      else s.state = 'inactive';
+      return { output: '' };
+    }
+    if ((m = c.match(/^journalctl -u ([\w@.-]+)( -p err)?$/))) {
+      const raw = m[1];
+      const unit = raw.endsWith('.service') ? raw : raw + '.service';
+      if (!world.services.some(s => s.name === unit)) return { error: `Unit ${unit} could not be found.` };
+      let lines = world.logs.filter(l => l.unit === unit);
+      if (m[2]) lines = lines.filter(l => l.level === 'err');
+      return { output: lines.map(l => l.msg).join('\n') };
+    }
+    return { error: "Unsupported command. Examples: systemctl status nginx.service | systemctl restart X | systemctl stop X | journalctl -u X [-p err]" };
+  }
+};
+const game = new TerminalGame(GAME);
+if (typeof document !== 'undefined') game.boot();
+</script></body></html>
