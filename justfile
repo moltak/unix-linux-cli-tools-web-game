@@ -7,5 +7,5 @@ test:
     node tests/awk.test.cjs
     node tests/arcade.test.cjs
 
-deploy-awk:
-    cd awk && surge
+deploy:
+    cd awk && surge publish
