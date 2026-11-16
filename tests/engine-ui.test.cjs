@@ -23,7 +23,8 @@ function makeDom() {
   return { document: { getElementById: el, addEventListener() {} }, setTimeout(fn) { fn(); } };
 }
 
-for (const dir of ['lsof', 'processes', 'services']) {
+for (const dir of ['lsof', 'grep', 'processes', 'services']) {
+  const LEVEL_COUNT = { lsof: 5, grep: 6, processes: 5, services: 5 }[dir];
   const html = read(`awk/games/${dir}/index.html`);
   const dom = makeDom();
   const ctx = { JSON, document: dom.document, setTimeout: dom.setTimeout };
@@ -35,7 +36,7 @@ for (const dir of ['lsof', 'processes', 'services']) {
   const input = dom.document.getElementById('terminalInput');
   assert.ok(!input.disabled, `${dir}: input enabled at start`);
   assert.match(dom.document.getElementById('missionText').textContent, /.+/, `${dir}: mission rendered`);
-  assert.equal(dom.document.getElementById('progressText').textContent, 'Level 1 / 5');
+  assert.equal(dom.document.getElementById('progressText').textContent, `Level 1 / ${LEVEL_COUNT}`);
 
   // wrong command shows an error, level stays open
   input.value = 'rm -rf /';
@@ -55,7 +56,7 @@ for (const dir of ['lsof', 'processes', 'services']) {
 
   // hint flow: reset level 2, use hints, third hint reveals the answer
   game.next();
-  assert.equal(dom.document.getElementById('progressText').textContent, 'Level 2 / 5');
+  assert.equal(dom.document.getElementById('progressText').textContent, `Level 2 / ${LEVEL_COUNT}`);
   game.showHint(); game.showHint(); game.showHint();
   assert.match(dom.document.getElementById('hintText').textContent, /(Answer|정답): /, `${dir}: hint 3 shows answer`);
   assert.equal(dom.document.getElementById('btnHint').disabled, true);
@@ -74,6 +75,6 @@ for (const dir of ['lsof', 'processes', 'services']) {
   game.next(); // past last level
   const complete = dom.document.getElementById('app');
   assert.match(complete.innerHTML, /Quest complete!/, `${dir}: completion screen rendered`);
-  assert.equal(game.solved, 5, `${dir}: all five solved`);
+  assert.equal(game.solved, LEVEL_COUNT, `${dir}: all levels solved`);
 }
-console.log('PASS: engine boot/submit/hint/complete flow for lsof, processes, services');
+console.log('PASS: engine boot/submit/hint/complete flow for all 4 command games');

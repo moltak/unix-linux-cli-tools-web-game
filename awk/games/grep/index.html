@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1017"><title>grep Quest — command arcade</title>
+<link rel="stylesheet" href="../shared/style.css"></head>
+<body><div class="wrap"><div id="app"></div></div>
+<script src="../shared/engine.js"></script>
+<script>
+const SAMPLE = [
+  "alpha-config: loading stage=1",
+  "alpha-config: loading stage=2",
+  "init: opening session handle 0x7f",
+  "WARN: retry token=aaaa1111 accepted",
+  "init: session handle bound",
+  "heartbeat: ok seq=41",
+  "heartbeat: ok seq=42",
+  "maintenance: log rotation start",
+  "ERR: overflow in aaaa buffer dump=ffff0000",
+  "maintenance: rotation end",
+  "heartbeat: ok seq=43",
+  "shutdown: clean"
+];
+const W = () => ({ filename: 'SAMPLE.txt', lines: SAMPLE.slice() });
+
+const GAME = {
+  title: "grep Quest (context & line numbers)",
+  levels: [
+    { id:1, title:"Find the needles", difficulty:"easy",
+      input:"$ cat SAMPLE.txt\n(12 lines of noisy log — where does 'aaaa' appear?)",
+      expected:"WARN: retry token=aaaa1111 accepted\nERR: overflow in aaaa buffer dump=ffff0000",
+      mission:{en:"Show only the lines of SAMPLE.txt that contain 'aaaa'.",ko:"SAMPLE.txt에서 'aaaa'가 포함된 줄만 보여주세요."},
+      hints:{en:["grep prints lines matching a pattern.","Quotes around the pattern are fine.","Answer: grep \"aaaa\" SAMPLE.txt"],
+             ko:["grep은 패턴과 매칭되는 줄을 출력합니다.","패턴을 감싸는 따옴표는 괜찮습니다.","정답: grep \"aaaa\" SAMPLE.txt"]},
+      world: W() },
+    { id:2, title:"Which line, exactly?", difficulty:"easy",
+      input:"You know 'aaaa' appears, but you need line numbers to open the file at the right spot.",
+      expected:"4:WARN: retry token=aaaa1111 accepted\n9:ERR: overflow in aaaa buffer dump=ffff0000",
+      mission:{en:"Same search, but show each match's line number.",ko:"같은 검색인데 각 매칭의 줄 번호도 보이게 하세요."},
+      hints:{en:["One flag adds line numbers.","-n, short for 'number'.","Answer: grep -n \"aaaa\" SAMPLE.txt"],
+             ko:["플래그 하나로 줄 번호가 붙습니다.","-n (number).","정답: grep -n \"aaaa\" SAMPLE.txt"]},
+      world: W() },
+    { id:3, title:"What happened right before?", difficulty:"medium",
+      input:"A match alone is not enough — you need the 3 lines that came just before each 'aaaa' to understand the cause.",
+      expected:"alpha-config: loading stage=1\nalpha-config: loading stage=2\ninit: opening session handle 0x7f\nWARN: retry token=aaaa1111 accepted\n--\nheartbeat: ok seq=41\nheartbeat: ok seq=42\nmaintenance: log rotation start\nERR: overflow in aaaa buffer dump=ffff0000",
+      mission:{en:"Show each 'aaaa' match plus the 3 lines before it. (grep separates distant groups with '--'.)",
+               ko:"각 'aaaa' 매칭과 그 직전 3줄을 보여주세요. (grep은 먼 그룹을 '--'로 구분합니다.)"},
+      hints:{en:["B = Before.","The count can touch the flag: -B3, or a space: -B 3.","Answer: grep -B3 \"aaaa\" SAMPLE.txt"],
+             ko:["B = Before(앞).","숫자를 붙여도 되고 띄워도 됩니다: -B3 또는 -B 3.","정답: grep -B3 \"aaaa\" SAMPLE.txt"]},
+      world: W() },
+    { id:4, title:"Before AND after", difficulty:"medium",
+      input:"This time you want 2 lines of breathing room on both sides of each match.",
+      expected:"alpha-config: loading stage=2\ninit: opening session handle 0x7f\nWARN: retry token=aaaa1111 accepted\ninit: session handle bound\nheartbeat: ok seq=41\nheartbeat: ok seq=42\nmaintenance: log rotation start\nERR: overflow in aaaa buffer dump=ffff0000\nmaintenance: rotation end\nheartbeat: ok seq=43",
+      mission:{en:"Show each match with 2 lines before and 2 after. (Overlapping windows merge into one continuous block — no '--' between them.)",
+               ko:"각 매칭 기준으로 앞 2줄, 뒤 2줄. (창이 겹치면 하나로 합쳐집니다 — 두 그룹 사이에 '--'가 없습니다.)"},
+      hints:{en:["C = Context (both sides).","-C2 gives the same window before and after.","Answer: grep -C2 \"aaaa\" SAMPLE.txt"],
+             ko:["C = Context(양쪽).","-C2는 앞뒤 같은 크기의 창을 줍니다.","정답: grep -C2 \"aaaa\" SAMPLE.txt"]},
+      world: W() },
+    { id:5, title:"The pipeline you actually type", difficulty:"hard",
+      input:"Your real workflow: cat the file, pipe to grep, and you want line numbers PLUS the 2 lines before each match. Match lines get ':' after the number, context lines get '-' — exactly like real grep.",
+      expected:"2-alpha-config: loading stage=2\n3-init: opening session handle 0x7f\n4:WARN: retry token=aaaa1111 accepted\n--\n7-heartbeat: ok seq=42\n8-maintenance: log rotation start\n9:ERR: overflow in aaaa buffer dump=ffff0000",
+      mission:{en:"Pipe cat into grep: line numbers and 2 lines before every 'aaaa' match, in one command.",
+               ko:"cat을 grep에 파이프: 줄 번호와 매칭 직전 2줄을 명령 한 번으로."},
+      hints:{en:["'|' feeds one command's output into the next.","Flags stack freely: -n and -B2 together.","Answer: cat SAMPLE.txt | grep -n -B2 \"aaaa\""],
+             ko:["'|'는 앞 명령의 출력을 다음 명령에 넣어줍니다.","플래그는 자유롭게 누적: -n과 -B2 동시 사용.","정답: cat SAMPLE.txt | grep -n -B2 \"aaaa\""]},
+      world: W() },
+    { id:6, title:"Hide the heartbeat spam", difficulty:"hard",
+      input:"The 'heartbeat' lines are drowning your search. Invert: everything EXCEPT heartbeat, with line numbers.",
+      expected:"1:alpha-config: loading stage=1\n2:alpha-config: loading stage=2\n3:init: opening session handle 0x7f\n4:WARN: retry token=aaaa1111 accepted\n5:init: session handle bound\n8:maintenance: log rotation start\n9:ERR: overflow in aaaa buffer dump=ffff0000\n10:maintenance: rotation end\n12:shutdown: clean",
+      mission:{en:"Print every line that does NOT contain 'heartbeat', with line numbers.",
+               ko:"'heartbeat'를 포함하지 않는 모든 줄을 줄 번호와 함께 출력하세요."},
+      hints:{en:["v = invert (everything except the match).","Combine it with -n.","Answer: grep -v -n heartbeat SAMPLE.txt"],
+             ko:["v = invert(매칭 제외 전부).","-n과 조합하세요.","정답: grep -v -n heartbeat SAMPLE.txt"]},
+      world: W() }
+  ],
+  run(cmd, world) {
+    let c = cmd.trim().replace(/\s+/g, ' ');
+    const pipe = c.match(/^cat (\S+) \| (grep .+)$/);
+    if (pipe) {
+      if (pipe[1] !== world.filename) return { error: `cat: ${pipe[1]}: No such file or directory` };
+      c = pipe[2];
+    }
+    if (/\|/.test(c)) return { error: 'This lab supports only "cat FILE | grep ...".' };
+    if (!c.startsWith('grep')) return { error: "This lab only supports grep (optionally piped from cat)." };
+    const tok = c.split(' ');
+    tok.shift(); // 'grep'
+    let n = false, inv = false, ig = false, B = 0, A = 0, pattern = null, file = null;
+    for (let i = 0; i < tok.length; i++) {
+      const t = tok[i];
+      let m;
+      if (t === '-n') n = true;
+      else if (t === '-v') inv = true;
+      else if (t === '-i') ig = true;
+      else if ((m = t.match(/^-(A|B|C)(\d+)$/))) { const v = +m[2]; if (m[1] !== 'B') A = Math.max(A, v); if (m[1] !== 'A') B = Math.max(B, v); }
+      else if ((m = t.match(/^-(A|B|C)$/))) {
+        const v = +tok[++i];
+        if (!Number.isInteger(v)) return { error: `grep: option requires an argument -- '${m[1]}'` };
+        if (m[1] !== 'B') A = Math.max(A, v);
+        if (m[1] !== 'A') B = Math.max(B, v);
+      }
+      else if (t.startsWith('-')) return { error: `grep: ${t.split('')[1] ? 'invalid option -- ' + t.slice(1).split(/[0-9]/)[0] : t} (this lab supports -n -v -i -A -B -C)` };
+      else if (pattern === null) pattern = t.replace(/^["']|["']$/g, '');
+      else if (file === null) file = t;
+      else return { error: 'grep: too many arguments' };
+    }
+    if (pattern === null || pattern === '') return { error: 'usage: grep [-nv] [-A N] [-B N] [-C N] PATTERN [FILE]' };
+    if (file !== null && file !== world.filename) return { error: `grep: ${file}: No such file or directory` };
+    const re = new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), ig ? 'i' : '');
+    const lines = world.lines;
+    const isMatch = lines.map(l => re.test(l));
+    const out = [];
+    const prefix = (idx, matched) => n ? `${idx + 1}${matched ? ':' : '-'}` : '';
+    if (inv) {
+      lines.forEach((l, i) => { if (!isMatch[i]) out.push(prefix(i, true) + l); });
+    } else {
+      const groups = [];
+      isMatch.forEach((m, i) => {
+        if (!m) return;
+        const lo = Math.max(0, i - B), hi = Math.min(lines.length - 1, i + A);
+        if (groups.length && lo <= groups[groups.length - 1][1] + 1) groups[groups.length - 1][1] = Math.max(groups[groups.length - 1][1], hi);
+        else groups.push([lo, hi]);
+      });
+      groups.forEach(([lo, hi], gi) => {
+        if (gi > 0 && (A > 0 || B > 0)) out.push('--');
+        for (let i = lo; i <= hi; i++) out.push(prefix(i, isMatch[i]) + lines[i]);
+      });
+    }
+    return { output: out.join('\n') };
+  }
+};
+const game = new TerminalGame(GAME);
+if (typeof document !== 'undefined') game.boot();
+</script></body></html>

@@ -9,7 +9,7 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 
 // --- hub links to four separate games ---
 const hub = read('awk/index.html');
-for (const route of ['games/lsof/', 'games/processes/', 'games/services/', 'games/awk/']) {
+for (const route of ['games/lsof/', 'games/grep/', 'games/processes/', 'games/services/', 'games/awk/']) {
   assert.match(hub, new RegExp(`href=["']${route}["']`), `hub links to ${route}`);
   assert.ok(fs.existsSync(path.join(root, 'awk', route, 'index.html')), `${route} is a standalone page`);
 }
@@ -17,10 +17,7 @@ assert.match(hub, /Newly added · 방금 추가됨/, 'hub keeps the recently-add
 
 // --- each simulated game ---
 const engine = read('awk/games/shared/engine.js');
-const GAMES = { lsof: 5, processes: 5, services: 5 };
-const commandsByLevel = {
-  lsof: [[/^lsof -i :8080$/], [], [], [], []],
-};
+const GAMES = { lsof: 5, grep: 6, processes: 5, services: 5 };
 for (const [dir, levelCount] of Object.entries(GAMES)) {
   const html = read(`awk/games/${dir}/index.html`);
   assert.match(html + engine, /simulated/, `${dir} labels itself simulated`);
@@ -91,4 +88,19 @@ const svc = loadGame('services');
   const touched = g.check('systemctl stop nginx.service'); // right syntax, wrong target
   assert.ok(touched.out === '' && !touched.ok, 'stopping the wrong unit must not solve');
 }
-console.log('PASS: hub + 3 simulated games (' + Object.values(GAMES).reduce((a, b) => a + b, 0) + ' levels) + semantics + rejections');
+const grep = loadGame('grep');
+{
+  const { GAME, TerminalGame } = grep;
+  const g = new TerminalGame(GAME);
+  g.idx = 0;
+  assert.ok(g.check('grep -r aaaa SAMPLE.txt').error, 'unsupported grep flag rejected');
+  assert.ok(g.check('cat OTHER.txt | grep aaaa').error, 'unknown file errors like cat');
+  assert.ok(g.check('cat SAMPLE.txt | sort | grep a').error, 'multi-pipe chaining rejected');
+  const nm = g.check('grep zzz SAMPLE.txt');
+  assert.ok(nm.out === '' && !nm.ok, 'no match => empty output, not solved');
+  // line-number prefixes: match lines get ':', context lines get '-'
+  g.idx = 4;
+  const r = g.check('cat SAMPLE.txt | grep -n -B2 "aaaa"');
+  assert.ok(r.ok && /^2-/.test(r.out) && /\n4:WARN/.test(r.out), 'grep -n uses : for matches and - for context');
+}
+console.log('PASS: hub + 4 simulated games (' + Object.values(GAMES).reduce((a, b) => a + b, 0) + ' levels) + semantics + rejections');

@@ -9,14 +9,16 @@
 <body><main class="wrap">
 <nav class="nav"><a class="brand" href="./"><span class="mark">$_</span><span>COMMAND ARCADE</span></a><span class="status"><i></i>all commands simulated</span></nav>
 <header class="hero"><div class="eyebrow">A tiny terminal playground</div><h1>Learn the tools.<br><span>Keep your system.</span></h1><p>Practice useful command-line skills in small, safe puzzles. Every command here runs against a pretend machine — never your computer. 모든 명령은 가상 환경에서만 실행됩니다.</p><div class="prompt"><b>guest@lab</b> :~$ <span>choose a game_</span></div></header>
-<section aria-labelledby="games"><div class="section-head"><h2 id="games">Choose a game</h2><span>04 SEPARATE GAMES</span></div><div class="grid">
+<section aria-labelledby="games"><div class="section-head"><h2 id="games">Choose a game</h2><span>05 SEPARATE GAMES</span></div><div class="grid">
 <a class="card" href="games/lsof/"><div class="card-top"><span class="icon">⌕</span><span class="tag">NETWORK / FILES</span></div><h3>lsof Quest</h3><p>Track down which process holds a port or a file with <code>lsof</code>.</p><div class="card-foot"><span>5 levels</span><span class="arrow">↗</span></div></a>
+<a class="card" href="games/grep/"><div class="card-top"><span class="icon">≡/</span><span class="tag">SEARCH / CONTEXT</span></div><h3>grep Quest</h3><p>Line numbers and the lines around a match — <code>-n</code>, <code>-B/-A/-C</code>, pipes, <code>-v</code>.</p><div class="card-foot"><span>6 levels</span><span class="arrow">↗</span></div></a>
 <a class="card process" href="games/processes/"><div class="card-top"><span class="icon">×_</span><span class="tag">PROCESS CONTROL</span></div><h3>Process Control</h3><p>Graceful stops and force-stop cleanup with <code>kill</code> and <code>pkill</code>.</p><div class="card-foot"><span>5 levels</span><span class="arrow">↗</span></div></a>
 <a class="card services" href="games/services/"><div class="card-top"><span class="icon">▤</span><span class="tag">SERVICES / LOGS</span></div><h3>Service Watch</h3><p>Inspect and fix services, then read the failure story in the journal — <code>systemctl</code> &amp; <code>journalctl</code>.</p><div class="card-foot"><span>5 levels</span><span class="arrow">↗</span></div></a>
 <a class="card awk" href="games/awk/"><div class="card-top"><span class="icon">{ }</span><span class="tag">TEXT PROCESSING</span></div><h3>AWK Quest</h3><p>The original game: filter, transform, and summarize text across 24 AWK puzzles.</p><div class="card-foot"><span>24 levels</span><span class="arrow">↗</span></div></a>
 </div></section>
-<section aria-labelledby="recent" class="recent"><div class="section-head"><h2 id="recent">Newly added · 방금 추가됨</h2><span>2026-11-15</span></div>
+<section aria-labelledby="recent" class="recent"><div class="section-head"><h2 id="recent">Newly added · 방금 추가됨</h2><span>2026-11-16</span></div>
 <ul>
+<li><a href="games/grep/">grep Quest</a> added — line numbers (<code>-n</code>), context around matches (<code>-B / -A / -C</code>, the <code>--</code> separator), <code>cat | grep</code> pipelines, invert (<code>-v</code>). grep 퀘스트 추가: 줄 번호, 매칭 위아래 문맥, 파이프, 역매칭 연습 (6문제).</li>
 <li>Site restructured into this arcade hub; AWK Quest kept intact as its own game (24 levels). AWK 퀘스트는 그대로 독립 게임으로 유지.</li>
 <li>3 new simulated command games: <a href="games/lsof/">lsof Quest</a> · <a href="games/processes/">kill &amp; pkill</a> · <a href="games/services/">systemctl &amp; journalctl</a> — 5 levels each. 모두 가상 환경 시뮬레이션, 레벨당 5문제.</li>
 <li>Shared engine for the command games: EN/KO toggle, 3-step hints, score, skip, completion stats. 공용 엔진: 한국어/영어 전환, 3단계 힌트, 점수판.</li>
