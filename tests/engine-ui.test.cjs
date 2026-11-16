@@ -45,18 +45,25 @@ for (const dir of ['lsof', 'grep', 'processes', 'services']) {
   assert.equal(dom.document.getElementById('resultHeader').textContent, 'Error');
   assert.ok(!game.levelSolved, `${dir}: junk input does not solve`);
 
-  // right answer solves level 1, score increases, hint button hidden
+  // right answer solves level 1, score increases, Enter (not mouse) advances
   const answer = game.levels[0].hints.en[2].replace(/^Answer: /, '');
   input.value = answer;
   game.submit();
   assert.ok(game.levelSolved, `${dir}: answer solves level 1`);
   assert.ok(game.score > 0, `${dir}: score awarded`);
+  assert.equal(input.disabled, false, `${dir}: input stays live after solving`);
   assert.equal(dom.document.getElementById('btnNext').style.display, '');
   assert.equal(dom.document.getElementById('successMsg').classList.contains('visible'), true);
+  // scenario file name is always visible (grep game has a file; others do not)
+  const fileLine = dom.document.getElementById('scenarioFile').textContent;
+  if (dir === 'grep') assert.equal(fileLine, '\ud83d\udcc4 \ud30c\uc77c \u00b7 File: SAMPLE.txt', `${dir}: file name shown`);
+  else assert.equal(fileLine, '', `${dir}: no spurious file line`);
 
-  // hint flow: reset level 2, use hints, third hint reveals the answer
-  game.next();
+  // Enter advances to level 2 without clicking Next
+  input._handlers.keydown({ key: 'Enter', preventDefault() {} });
+  assert.equal(game.idx, 1);
   assert.equal(dom.document.getElementById('progressText').textContent, `Level 2 / ${LEVEL_COUNT}`);
+  if (dir === 'grep') assert.equal(dom.document.getElementById('scenarioFile').textContent, '\ud83d\udcc4 \ud30c\uc77c \u00b7 File: SAMPLE.txt', `${dir}: file name persists on later levels`);
   game.showHint(); game.showHint(); game.showHint();
   assert.match(dom.document.getElementById('hintText').textContent, /(Answer|정답): /, `${dir}: hint 3 shows answer`);
   assert.equal(dom.document.getElementById('btnHint').disabled, true);

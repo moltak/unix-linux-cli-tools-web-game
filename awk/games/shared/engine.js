@@ -37,7 +37,7 @@ class TerminalGame {
       <div class="level-row"><span class="level-title" id="levelTitle"></span><span class="level-badge" id="levelBadge"></span></div>
       <div class="mission"><span class="prompt-symbol">$ </span><span id="missionText"></span></div>
       <div class="panels">
-        <div class="panel"><div class="panel-label">Scenario</div><div class="data" id="scenarioText"></div></div>
+        <div class="panel"><div class="panel-label">Scenario</div><div class="data" id="scenarioText"></div><div class="scenario-file" id="scenarioFile"></div></div>
         <div class="panel"><div class="panel-label">Expected Output</div><div class="data expected" id="expectedOutput"></div></div>
       </div>
       <div class="term" id="terminalBox">
@@ -76,6 +76,8 @@ class TerminalGame {
     const badge = $('levelBadge'); badge.textContent = lv.difficulty; badge.className = 'level-badge ' + lv.difficulty;
     $('missionText').textContent = lv.mission[this.lang];
     $('scenarioText').textContent = lv.input;
+    const fname = (lv.world && lv.world.filename) || this.cfg.file || '';
+    $('scenarioFile').textContent = fname ? '\ud83d\udcc4 \ud30c\uc77c \u00b7 File: ' + fname : '';
     $('expectedOutput').textContent = lv.expected === '' ? '(no output)' : lv.expected;
     $('terminalInput').value = ''; $('terminalInput').disabled = false;
     $('resultArea').style.display = 'none';
@@ -91,7 +93,7 @@ class TerminalGame {
     f.textContent = msg; f.classList.add('visible');
   }
   submit() {
-    if (this.levelSolved) return;
+    if (this.levelSolved) { this.next(); return; }
     const $ = id => document.getElementById(id);
     const input = $('terminalInput').value.trim();
     if (!input) return;
@@ -112,7 +114,7 @@ class TerminalGame {
       this.score += pts; $('scoreValue').textContent = this.score;
       $('successMsg').textContent = this.t('success').replace('{p}', pts);
       $('successMsg').classList.add('visible'); $('failMsg').classList.remove('visible');
-      $('terminalInput').disabled = true;
+      $('terminalInput').focus();
       $('btnNext').style.display = ''; $('btnHint').style.display = 'none';
     } else {
       this.fail(this.t('fail'));

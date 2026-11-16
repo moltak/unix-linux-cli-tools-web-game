@@ -34,6 +34,7 @@ body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh;
 .msg { margin-top: 10px; font: 13px ui-monospace, monospace; display: none; } .msg.visible { display: block; }
 .msg.ok { color: var(--acc); } .msg.fail { color: var(--rose); }
 .hint-box { margin-top: 10px; border: 1px dashed #3b5147; border-radius: 10px; padding: 10px 13px; font: 13px ui-monospace, monospace; display: none; color: var(--amber); }
+.scenario-file { margin-top: 10px; font: 12px ui-monospace, monospace; color: var(--blue); }
 .hint-box.visible { display: block; } .hint-label { color: var(--muted); margin-bottom: 4px; }
 .actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
 .shake { animation: shake .3s; } @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
